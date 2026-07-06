@@ -1,0 +1,80 @@
+<?php
+session_start();
+include "database.php";
+
+if (!isset($_SESSION['user_id'])) {
+    header("Location: login.php");
+    exit();
+}
+
+$user_id = $_SESSION['user_id'];
+
+if (isset($_POST['upload'])) {
+
+    if ($_FILES['profile_image']['error'] == 0) {
+
+        $file_name = $_FILES['profile_image']['name'];
+        $tmp_name  = $_FILES['profile_image']['tmp_name'];
+        $file_size = $_FILES['profile_image']['size'];
+
+        $extension = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+
+        $allowed = array("jpg","jpeg","png","webp");
+
+        if (!in_array($extension, $allowed)) {
+            die("Only JPG, JPEG, PNG and WEBP files are allowed.");
+        }
+
+        if ($file_size > 2 * 1024 * 1024) {
+            die("Image size must be less than 2MB.");
+        }
+
+        // Get old image
+        $result = mysqli_query($con, "SELECT profile_image FROM usertable WHERE id='$user_id'");
+
+        if (!$result) {
+            die("SELECT Error : " . mysqli_error($con));
+        }
+
+        $row = mysqli_fetch_assoc($result);
+
+        if (!empty($row['profile_image']) && $row['profile_image'] != "default.png") {
+
+            $old = "uploads/profile/" . $row['profile_image'];
+
+            if (file_exists($old)) {
+                unlink($old);
+            }
+        }
+
+        // New filename
+        $new_name = "profile_" . $user_id . "_" . time() . "." . $extension;
+
+        if (!move_uploaded_file($tmp_name, "uploads/profile/" . $new_name)) {
+            die("Image upload failed.");
+        }
+
+        // Update database
+        $update = mysqli_query($con,
+            "UPDATE usertable
+             SET profile_image='$new_name'
+             WHERE id='$user_id'"
+        );
+
+        if (!$update) {
+            die("Update Error : " . mysqli_error($con));
+        }
+
+        $_SESSION['profile_image'] = $new_name;
+
+        header("Location: profile.php");
+        exit();
+
+    } else {
+
+        die("Please select an image.");
+
+    }
+
+}
+?>
